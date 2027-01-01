@@ -1,161 +1,118 @@
-# Weather Forecast Dashboard & GitHub Actions CI Pipeline
+# Weatherdevops
 
-A lightweight, modern, and production-ready Weather Forecast Dashboard built with **Vite** and **React** for a DevOps lab experiment. The project integrates an automated **GitHub Actions CI/CD pipeline** that runs lint checks, unit & integration tests, builds production bundles, uploads artifacts, and optionally deploys to GitHub Pages.
+React + Vite weather dashboard with a GitHub Actions CI pipeline that builds, tests, and deploys the static site to GitHub Pages. Built as a DevOps-oriented front-end project: environment-based API keys, automated quality gates, and artifact-based deployment.
 
-here 
+## What it does
 
-## 🚀 Features
-3CRGYECGHXEWJ
-- **Framework**: Built with Vite and React (JavaScript, ES modules).
-- **Weather Data**: Queries the OpenWeatherMap Current Weather API (`units=metric`) with URL-encoded city names.
-- **Config & Security**: API key is managed via environment variables (`import.meta.env.VITE_WEATHER_API_KEY`) isolated in `src/config.js` to enable clean mocking and prevent secret leakage.
-- **Design & UI**: Premium glassmorphism dark-mode UI housed in a single stylesheet (`src/App.css`) with smooth transitions and responsive layout.
-- **Testing**: Test suite powered by Jest, `@testing-library/react`, `@testing-library/jest-dom`, and `@testing-library/user-event` with network isolation.
-- **Code Quality**: ESLint Flat Config (`eslint.config.js`) configured with React and Jest globals.
-- **CI/CD Automation**: Dual-job GitHub Actions workflow (`.github/workflows/ci.yml`) for continuous integration and continuous deployment.
+- City search with country filter and autocomplete from a bundled city list (`src/data/cities.json`)
+- Current conditions (temperature, feels like, humidity, wind, pressure) with °C / °F toggle
+- 7-day forecast tiles when a WeatherAPI.com key is configured
+- Air Quality Index panel; optional live AQI via WAQI when `VITE_AQI_API_KEY` is set
+- Provider selection by key shape: WeatherAPI.com (31-character key) for forecast + AQI path, otherwise OpenWeatherMap current-weather path used by tests and fallback
 
----
+## DevOps in this repo
 
-## 📂 Project Structure
+Only what is present today:
 
-```text
-weather/
-├── .babelrc.json                # Babel config for Jest and React automatic JSX runtime
-├── .env.example                 # Template for environment variables
-├── .github/
-│   └── workflows/
-│       └── ci.yml               # GitHub Actions CI/CD workflow pipeline
-├── .gitignore                   # Excludes .env, node_modules, dist, logs
-├── __mocks__/
-│   └── styleMock.js             # CSS module mock for Jest
-├── eslint.config.js             # ESLint flat config with Jest globals
-├── index.html                   # HTML entry point with metadata
-├── jest.config.cjs              # Jest config with jsdom and CSS module mapper
-├── package.json                 # Project dependencies and npm scripts
-├── package-lock.json            # Deterministic lockfile for reproducible npm ci
-├── public/                      # Static assets
-├── src/
-│   ├── App.css                  # Unified styling for the dashboard
-│   ├── App.jsx                  # Main dashboard component
-│   ├── App.test.jsx             # Jest unit and integration tests
-│   ├── config.js                # Environment variable reader for API key
-│   ├── main.jsx                 # React root renderer
-│   └── setupTests.js            # Extends Jest with @testing-library/jest-dom
-└── vite.config.js               # Vite config with base: './' for GitHub Pages
+| Piece | Location | Role |
+| --- | --- | --- |
+| GitHub Actions CI | `.github/workflows/ci.yml` | On every push and pull request: `npm ci`, ESLint, Jest (`--ci`), production build, upload `dist` artifact |
+| GitHub Pages deploy | same workflow, `deploy` job | On push to `main` only: download `dist`, publish with `actions/deploy-pages` |
+| Env / secrets | `.env.example`, `src/config.js`, Actions secret `WEATHER_API_KEY` | Vite injects `VITE_*` at build time; CI maps `secrets.WEATHER_API_KEY` → `VITE_WEATHER_API_KEY` |
+| Relative asset base | `vite.config.js` (`base: './'`) | Supports GitHub Pages under a project path |
+
+Not in this repository: Docker, docker-compose, Terraform/CloudFormation, Kubernetes/Helm, or other IaC.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Browser[Browser SPA]
+  Vite[Vite + React]
+  Config[src/config.js]
+  WA[WeatherAPI.com]
+  OWM[OpenWeatherMap]
+  WAQI[WAQI aqicn.org]
+  GHA[GitHub Actions]
+  Pages[GitHub Pages]
+
+  Browser --> Vite
+  Vite --> Config
+  Config -->|VITE_WEATHER_API_KEY| WA
+  Config -->|VITE_WEATHER_API_KEY| OWM
+  Config -->|VITE_AQI_API_KEY optional| WAQI
+  GHA -->|build + artifact| Pages
+  Pages --> Browser
 ```
 
----
+Local and CI both produce a static bundle in `dist/`. Runtime weather calls go from the browser to the weather/AQI APIs using keys baked in at build time (`import.meta.env.VITE_*`).
 
-## 🛠️ Local Setup
+## Setup
 
-### 1. Prerequisites
-- **Node.js**: v20 or higher (v20 LTS recommended)
-- **npm**: v10 or higher
-
-### 2. Installation
-Clone the repository and install dependencies using `npm install` or `npm ci`:
+**Prerequisites:** Node.js 20+ and npm 10+ (matches the CI Node 20 image).
 
 ```bash
-git clone <repository-url>
-cd weather
+git clone https://github.com/mav1730/Weatherdevops.git
+cd Weatherdevops
 npm ci
-```
-
-### 3. Configure Environment Variables
-Copy `.env.example` to create your local `.env` file:
-
-```bash
 cp .env.example .env
 ```
 
-Open `.env` and insert your [OpenWeatherMap API Key](https://openweathermap.org/api):
+Edit `.env` and set:
 
-```env
-VITE_WEATHER_API_KEY=your_actual_api_key_here
-```
+- `VITE_WEATHER_API_KEY` — required for live weather (WeatherAPI.com preferred)
+- `VITE_AQI_API_KEY` — optional WAQI token
 
-> **Note**: `.env` is listed in `.gitignore` and will never be tracked or committed.
+`.env` is gitignored. Do not put real keys in `.env.example` or source files.
 
-### 4. Run the Development Server
-Start Vite's local dev server:
+## Run locally
 
 ```bash
-npm run dev
+npm run dev          # Vite dev server (default http://localhost:5173)
+npm run lint         # ESLint
+npm test             # Jest
+npm test -- --ci     # CI-style Jest
+npm run build        # production bundle → dist/
+npm run preview      # serve dist/ locally
 ```
 
-Navigate to `http://localhost:5173` to explore the dashboard.
+Without real API keys the app still builds and the Jest suite passes (network is mocked). Live search in the browser needs a valid `VITE_WEATHER_API_KEY`.
 
----
+## Deploy
 
-## 🧪 Verification Commands
+Deployment is the `deploy` job in `.github/workflows/ci.yml`:
 
-You can run the following scripts locally to verify code quality, tests, and compilation:
+1. Add a repository Actions secret named `WEATHER_API_KEY` (Settings → Secrets and variables → Actions).
+2. Push to `main` (or merge a PR into `main`).
+3. After `build-test` succeeds, `deploy` publishes the `dist` artifact to the `github-pages` environment.
 
-### Run Linter
-Verifies all source and test files using ESLint:
-```bash
-npm run lint
+Optional local AQI enrichment uses `VITE_AQI_API_KEY` only; the workflow does not currently inject an AQI secret into the Pages build.
+
+## Project structure
+
+```text
+Weatherdevops/
+├── .env.example                 # Env var names only (no secrets)
+├── .github/workflows/ci.yml     # CI build/test + Pages deploy
+├── .gitignore
+├── __mocks__/styleMock.js       # CSS stub for Jest
+├── eslint.config.js
+├── index.html
+├── jest.config.cjs
+├── package.json
+├── package-lock.json
+├── public/favicon.svg
+├── src/
+│   ├── App.css                  # Dashboard styles
+│   ├── App.jsx                  # UI + weather/AQI fetch logic
+│   ├── App.test.jsx             # Jest + Testing Library tests
+│   ├── config.js                # Reads VITE_WEATHER_API_KEY / VITE_AQI_API_KEY
+│   ├── data/cities.json         # City/country suggestions
+│   ├── main.jsx
+│   └── setupTests.js
+└── vite.config.js
 ```
 
-### Run Tests
-Executes the Jest test suite:
-```bash
-npm test
-```
-To run tests in non-interactive CI mode:
-```bash
-npm test -- --ci
-```
+## Security note
 
-### Build for Production
-Compiles the React application into static assets in `dist/`:
-```bash
-npm run build
-```
-
-### Preview Production Build
-Previews the production build locally:
-```bash
-npm run preview
-```
-
----
-
-## 🔄 How the CI Pipeline Works
-
-The GitHub Actions workflow is defined in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) and is triggered on **push** and **pull_request** events across all branches.
-
-### Job 1: `build-test` (Ubuntu Latest)
-Runs sequentially through the following steps:
-1. **`actions/checkout@v4`**: Checks out repository code.
-2. **`actions/setup-node@v4`**: Configures Node.js 20 and enables npm dependency caching.
-3. **`npm ci`**: Performs a clean, reproducible installation of packages from `package-lock.json`.
-4. **`npm run lint`**: Runs ESLint checks to enforce zero errors and warnings.
-5. **`npm test -- --ci`**: Executes Jest test suites in CI mode with isolated mocks.
-6. **`npm run build`**: Builds the static production bundle into `dist/`, injecting `VITE_WEATHER_API_KEY` from repository secrets.
-7. **`actions/upload-artifact@v4`**: Archives and uploads the `dist/` directory as an artifact named `dist`.
-
-### Job 2: `deploy` (Optional GitHub Pages Deployment)
-- Runs **only** on push to the `main` branch after `build-test` completes successfully (`needs: build-test`).
-- Requires `pages: write` and `id-token: write` permissions.
-- Downloads the `dist` artifact and publishes it to GitHub Pages using `actions/upload-pages-artifact@v3` and `actions/deploy-pages@v4`.
-- Because `base: './'` is configured in `vite.config.js`, the app works under any custom repository base path.
-
----
-
-## 🔑 How to Add the `WEATHER_API_KEY` Secret in GitHub
-
-To enable production builds and deployment in GitHub Actions:
-
-1. Open your repository on GitHub.
-2. Click **Settings** (tab at the top).
-3. In the left sidebar, expand **Secrets and variables** and click **Actions**.
-4. Click the **New repository secret** button.
-5. In the **Name** field, enter:
-   ```text
-   WEATHER_API_KEY
-   ```
-6. In the **Secret** field, paste your OpenWeatherMap API key (e.g. `abc123def456...`).
-7. Click **Add secret**.
-
-Whenever a commit is pushed or a PR is opened, the workflow will securely access this secret in step 6 of `build-test`.
+A real weather API key was previously committed in `.env.example` (git history). That key should be rotated at the provider. Current tree uses env vars only; placeholders belong in `.env.example`, values in local `.env` or GitHub Actions secrets.
